@@ -1,0 +1,45 @@
+---
+- name: Create base directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ app_deploy_base_dir }}"
+    - "{{ app_deploy_base_dir }}/releases"
+    - "{{ app_deploy_base_dir }}/downloads"
+    - "{{ app_deploy_config_dir }}"
+  become: true
+
+- name: Download artifact (checksum verified against the repo's .sha256 file)
+  ansible.builtin.get_url:
+    url: "{{ app_deploy_repo_url }}/{{ app_deploy_artifact }}"
+    dest: "{{ app_deploy_base_dir }}/downloads/{{ app_deploy_artifact }}"
+    checksum: "sha256:{{ app_deploy_repo_url }}/{{ app_deploy_artifact }}.sha256"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+
+- name: Create the release directory
+  ansible.builtin.file:
+    path: "{{ app_deploy_release_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Unpack the artifact (only once per version - releases are immutable)
+  ansible.builtin.unarchive:
+    src: "{{ app_deploy_base_dir }}/downloads/{{ app_deploy_artifact }}"
+    dest: "{{ app_deploy_release_dir }}"
+    remote_src: true
+    owner: root
+    group: root
+    # Defence in depth: never trust permissions inside an artifact.
+    mode: "u=rwX,go=rX"
+    creates: "{{ app_deploy_release_dir }}/VERSION"
+  become: true

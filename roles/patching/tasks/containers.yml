@@ -1,0 +1,21 @@
+---
+- name: Count running containers
+  ansible.builtin.shell: "set -o pipefail; command -v docker >/dev/null || exit 0; {{ patching_container_check_cmd }} | wc -l"
+  args:
+    executable: /bin/bash
+  register: patching_containers
+  changed_when: false
+  become: true
+  when: patching_skip_if_containers_running | bool
+
+- name: Skip host - container workload is running
+  when:
+    - patching_skip_if_containers_running | bool
+    - (patching_containers.stdout | default('0') | trim | int) > 0
+  block:
+    - name: Explain why this host is skipped
+      ansible.builtin.debug:
+        msg: "SKIP {{ inventory_hostname }}: {{ patching_containers.stdout | trim }} running container(s)"
+
+    - name: End play for this host
+      ansible.builtin.meta: end_host

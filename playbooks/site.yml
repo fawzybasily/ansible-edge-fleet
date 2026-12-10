@@ -1,0 +1,17 @@
+---
+# ============================================================================
+# site.yml - converge the whole fleet to the state described in Git.
+#
+#   ansible-playbook playbooks/site.yml --limit edge-n-01 --check --diff
+#   ansible-playbook playbooks/site.yml
+# ============================================================================
+
+- name: Baseline every edge device
+  hosts: edge
+  roles:
+    - role: common
+
+- name: Deploy the edge agent (mode comes from the role_* group)
+  hosts: role_sensor_gateway:role_display:role_scanner
+  roles:
+    - role: app_deploy

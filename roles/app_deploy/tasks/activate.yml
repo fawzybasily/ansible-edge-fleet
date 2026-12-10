@@ -1,0 +1,43 @@
+---
+- name: Render the environment file (contains a vault secret -> 0640)
+  ansible.builtin.template:
+    src: app.env.j2
+    dest: "{{ app_deploy_config_dir }}/{{ app_deploy_name }}.env"
+    owner: root
+    group: "{{ app_deploy_user }}"
+    mode: "0640"
+  become: true
+  notify: Restart app
+  no_log: true
+
+- name: Render the systemd unit
+  ansible.builtin.template:
+    src: app.service.j2
+    dest: "/etc/systemd/system/{{ app_deploy_name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify:
+    - Reload systemd
+    - Restart app
+
+- name: Point `current` at the new release (atomic symlink switch)
+  ansible.builtin.file:
+    src: "{{ app_deploy_release_dir }}"
+    dest: "{{ app_deploy_base_dir }}/current"
+    state: link
+    force: true
+  become: true
+  notify: Restart app
+
+- name: Enable the service
+  ansible.builtin.systemd_service:
+    name: "{{ app_deploy_name }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+
+- name: Apply pending restarts before the health check
+  ansible.builtin.meta: flush_handlers

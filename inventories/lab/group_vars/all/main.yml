@@ -1,0 +1,27 @@
+---
+# ============================================================================
+# LAB environment - values for the Docker lab only.
+# ============================================================================
+acme_environment: lab
+acme_domain: lab.test
+
+# Controller -> device connection. The key is created by the controller
+# container on first start (lab/controller/entrypoint.sh).
+ansible_user: svc-ansible
+ansible_python_interpreter: /usr/bin/python3
+
+# Artifact repository (the `artifacts` container, network alias below).
+app_deploy_repo_url: "http://artifacts.lab.test:8000"
+
+# Containers cannot set the clock or reboot - switch those parts off here,
+# leave them on in production.
+common_manage_ntp: false
+patching_allow_reboot: false
+
+# The lab is "always in the maintenance window" unless you test the guard:
+#   -e patching_force=false -e patching_window_start=03:00 ...
+patching_force: true
+
+# Factory login used ONLY by bootstrap_new_device.yml (value lives in vault.yml).
+bootstrap_factory_user: setup
+bootstrap_factory_password: "{{ vault_factory_password }}"

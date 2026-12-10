@@ -1,0 +1,6 @@
+---
+# Shop-floor displays show line status.
+edge_agent_mode: display
+edge_agent_port: 8080
+edge_agent_role_env:
+  DISPLAY_REFRESH_SECONDS: "10"

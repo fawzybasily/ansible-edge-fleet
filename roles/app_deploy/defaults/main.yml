@@ -1,0 +1,31 @@
+---
+# ============================================================================
+# app_deploy - versioned artifact + systemd service.
+#
+# Layout on the device:
+#   /opt/acme/<app>/releases/<version>/   unpacked artifact (immutable)
+#   /opt/acme/<app>/current -> releases/<version>   atomic switch
+#   /etc/acme/<app>.env                   rendered config (+ vault secrets)
+#   /etc/systemd/system/<app>.service     unit, always runs .../current
+# ============================================================================
+
+app_deploy_name: edge-agent
+app_deploy_version: "1.0.0"
+app_deploy_repo_url: "https://artifacts.acme.example/edge-agent"
+# Artifact name and checksum file follow a fixed convention:
+#   <repo>/<name>-<version>.tar.gz   and   <repo>/<name>-<version>.tar.gz.sha256
+app_deploy_base_dir: "/opt/acme/{{ app_deploy_name }}"
+app_deploy_config_dir: /etc/acme
+app_deploy_user: "{{ common_service_user | default('svc-edgeapp') }}"
+app_deploy_keep_releases: 3
+
+# Health check after (re)start. The app must report the expected version.
+app_deploy_health_port: "{{ edge_agent_port | default(8080) }}"
+app_deploy_health_path: /health
+app_deploy_health_retries: 10
+app_deploy_health_delay: 2
+
+# Environment passed to the service: role defaults + host overrides.
+edge_agent_mode: generic
+edge_agent_role_env: {}
+edge_agent_extra_env: {}

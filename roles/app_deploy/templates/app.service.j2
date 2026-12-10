@@ -1,0 +1,24 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Acme {{ app_deploy_name }} ({{ edge_agent_mode }})
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ app_deploy_user }}
+Group={{ app_deploy_user }}
+EnvironmentFile={{ app_deploy_config_dir }}/{{ app_deploy_name }}.env
+ExecStart=/usr/bin/python3 {{ app_deploy_base_dir }}/current/{{ app_deploy_name }}.py
+Restart=on-failure
+RestartSec=3
+
+# Sandboxing - the agent only needs the network and its own state dir.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+StateDirectory={{ app_deploy_name }}
+
+[Install]
+WantedBy=multi-user.target

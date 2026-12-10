@@ -1,0 +1,23 @@
+---
+# Split into small files, imported in a lock-out-safe order:
+# accounts and sudo first, SSH hardening last.
+
+- name: Install base packages
+  ansible.builtin.import_tasks: packages.yml
+  tags: [common, packages]
+
+- name: Configure time zone and NTP
+  ansible.builtin.import_tasks: time.yml
+  tags: [common, time]
+
+- name: Manage accounts and sudo
+  ansible.builtin.import_tasks: users.yml
+  tags: [common, users]
+
+- name: Limit the systemd journal
+  ansible.builtin.import_tasks: journald.yml
+  tags: [common, logging]
+
+- name: Harden the SSH daemon
+  ansible.builtin.import_tasks: ssh.yml
+  tags: [common, ssh, hardening]

@@ -1,0 +1,6 @@
+---
+# site-north specific settings (lab)
+acme_site: site-north
+acme_site_code: n
+common_timezone: Europe/Berlin
+common_ntp_servers: [ntp1.site-north.acme.example]

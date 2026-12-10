@@ -1,0 +1,16 @@
+---
+profile: production
+
+exclude_paths:
+  - .cache/
+  - .github/
+  - lab/
+  - sample-data/
+  - docker-compose.yml
+
+skip_list:
+  # fleet-wide vars (acme_*, edge_agent_*) are shared across roles on purpose
+  - var-naming[no-role-prefix]
+
+warn_list:
+  - experimental

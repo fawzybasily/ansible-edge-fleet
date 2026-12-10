@@ -1,0 +1,6 @@
+---
+# Sensor gateways poll field sensors and forward readings.
+edge_agent_mode: sensor-gateway
+edge_agent_port: 8080
+edge_agent_role_env:
+  POLL_INTERVAL_SECONDS: "5"

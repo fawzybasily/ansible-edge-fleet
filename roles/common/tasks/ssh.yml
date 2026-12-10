@@ -1,0 +1,48 @@
+---
+# ============================================================================
+# SSH hardening with two safety nets:
+#   1. Lock-out guard: password auth is only turned off when the automation
+#      user already has an authorized key (otherwise we keep it on and warn).
+#   2. `validate: sshd -t` - a config that would not start is never written.
+# ============================================================================
+
+- name: Look for authorized keys of the automation user
+  ansible.builtin.stat:
+    path: "~{{ common_automation_user }}/.ssh/authorized_keys"
+  register: common_automation_keys
+  become: true
+
+- name: Decide whether password auth may be disabled
+  ansible.builtin.set_fact:
+    common_ssh_password_auth_effective: >-
+      {{ (common_ssh_password_auth | bool)
+         or not (common_automation_keys.stat.exists and common_automation_keys.stat.size > 0) }}
+
+- name: Warn when the lock-out guard keeps password auth on
+  ansible.builtin.debug:
+    msg: >-
+      {{ common_automation_user }} has no authorized_keys yet - keeping
+      PasswordAuthentication enabled. Run bootstrap_new_device.yml first.
+  when:
+    - not (common_ssh_password_auth | bool)
+    - common_ssh_password_auth_effective | bool
+
+- name: Ensure the privilege separation directory exists (needed by sshd -t)
+  ansible.builtin.file:
+    path: /run/sshd
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Write the hardening drop-in
+  ansible.builtin.template:
+    src: sshd-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/10-acme-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  become: true
+  notify: Reload ssh

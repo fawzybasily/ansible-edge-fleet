@@ -1,0 +1,12 @@
+---
+galaxy_info:
+  role_name: patching
+  namespace: acme
+  author: Acme Plastics GmbH platform team (sample)
+  description: Window-guarded OS patching that skips hosts running container workloads.
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Debian
+      versions: [bookworm]
+dependencies: []

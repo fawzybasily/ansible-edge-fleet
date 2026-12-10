@@ -1,0 +1,21 @@
+---
+# ============================================================================
+# PRODUCTION environment (fictional).
+# ============================================================================
+acme_environment: production
+acme_domain: acme.example
+
+ansible_user: svc-ansible
+ansible_python_interpreter: /usr/bin/python3
+
+app_deploy_repo_url: "https://artifacts.acme.example/edge-agent"
+
+common_manage_ntp: true
+patching_allow_reboot: true
+patching_force: false
+patching_window_days: [Sat, Sun]
+patching_window_start: "01:00"
+patching_window_end: "04:30"
+
+bootstrap_factory_user: setup
+bootstrap_factory_password: "{{ vault_factory_password }}"

@@ -1,0 +1,91 @@
+---
+# ============================================================================
+# Ansible CI for the edge fleet.
+#
+#   lint      every push + PR: yamllint, ansible-lint (production profile)
+#   molecule  after lint: converge + idempotence + verify for roles/common
+#
+# Deployment to the fleet is deliberately NOT automated - running playbooks
+# against devices stays a manual, reviewed step.
+# ============================================================================
+name: ansible-ci
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ansible-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PY_VERSION: "3.12"
+  ANSIBLE_FORCE_COLOR: "1"
+  PY_COLORS: "1"
+
+jobs:
+  lint:
+    name: Lint (yamllint + ansible-lint)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PY_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install tooling and collections
+        run: |
+          pip install -r requirements.txt
+          ansible-galaxy collection install -r requirements.yml
+
+      - name: Provide the vault password
+        # Real projects: repository secret only. The fallback exists because
+        # this sample's vault uses a public DUMMY password (see README).
+        run: |
+          printf '%s\n' "${VAULT_PASS}" > .vault_pass && chmod 600 .vault_pass
+          echo "ANSIBLE_VAULT_PASSWORD_FILE=${GITHUB_WORKSPACE}/.vault_pass" >> "$GITHUB_ENV"
+        env:
+          VAULT_PASS: ${{ secrets.ANSIBLE_VAULT_PASSWORD || 'acme-demo-vault-password' }}
+
+      - name: yamllint
+        run: yamllint --strict .
+
+      - name: ansible-lint
+        run: ansible-lint
+
+      - name: Syntax check every playbook
+        run: |
+          for pb in playbooks/*.yml; do
+            ansible-playbook -i inventories/lab/hosts.yml --syntax-check "$pb"
+          done
+
+  molecule:
+    name: Molecule (roles/common)
+    needs: lint
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: roles/common
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PY_VERSION }}
+          cache: pip
+
+      - name: Install Molecule
+        run: |
+          pip install "ansible-core>=2.17,<2.20" "molecule>=24.2" "molecule-plugins[docker]" docker
+          ansible-galaxy collection install -r ../../requirements.yml
+
+      - name: molecule test
+        run: molecule test

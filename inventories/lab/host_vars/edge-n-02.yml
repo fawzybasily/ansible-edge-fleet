@@ -1,0 +1,5 @@
+---
+# Host-level override example: this display hangs in a bright hall and gets a
+# longer refresh interval than the role default.
+edge_agent_extra_env:
+  DISPLAY_REFRESH_SECONDS: "30"

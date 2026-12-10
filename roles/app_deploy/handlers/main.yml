@@ -1,0 +1,11 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  become: true
+
+- name: Restart app
+  ansible.builtin.systemd_service:
+    name: "{{ app_deploy_name }}"
+    state: restarted
+  become: true

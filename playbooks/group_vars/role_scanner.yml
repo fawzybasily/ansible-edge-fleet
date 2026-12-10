@@ -1,0 +1,6 @@
+---
+# Barcode scanners at goods-in / goods-out.
+edge_agent_mode: scanner
+edge_agent_port: 8080
+edge_agent_role_env:
+  SCAN_DEBOUNCE_MS: "250"

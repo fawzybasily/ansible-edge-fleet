@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+# Drop-in read by the stock sshd_config ("Include /etc/ssh/sshd_config.d/*.conf").
+Port {{ common_ssh_port }}
+PermitRootLogin {{ common_ssh_permit_root_login }}
+PasswordAuthentication {{ 'yes' if common_ssh_password_auth_effective | bool else 'no' }}
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+MaxAuthTries {{ common_ssh_max_auth_tries }}
+X11Forwarding no
+AllowAgentForwarding no
+AllowGroups {{ common_ssh_allow_groups | join(' ') }}{% if common_ssh_password_auth_effective | bool %} {{ bootstrap_factory_user | default('') }}{% endif %}
+

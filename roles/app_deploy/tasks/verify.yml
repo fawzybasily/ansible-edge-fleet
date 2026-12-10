@@ -1,0 +1,15 @@
+---
+- name: Wait until the app reports the expected version
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ app_deploy_health_port }}{{ app_deploy_health_path }}"
+    return_content: true
+  register: app_deploy_health
+  until:
+    - app_deploy_health.status == 200
+    - app_deploy_health.json.version == app_deploy_version
+  retries: "{{ app_deploy_health_retries }}"
+  delay: "{{ app_deploy_health_delay }}"
+
+- name: Report health
+  ansible.builtin.debug:
+    msg: "{{ display_name | default(inventory_hostname) }}: {{ app_deploy_name }} {{ app_deploy_health.json.version }} ({{ app_deploy_health.json.mode }}) OK"

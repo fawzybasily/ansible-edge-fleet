@@ -1,0 +1,60 @@
+---
+- name: Create the admin group
+  ansible.builtin.group:
+    name: "{{ common_admin_group }}"
+    state: present
+  become: true
+
+- name: Allow the admin group to use sudo (validated before it is written)
+  ansible.builtin.template:
+    src: sudoers-admins.j2
+    dest: "/etc/sudoers.d/10-{{ common_admin_group }}"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+  become: true
+
+- name: Create admin users
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    groups: ["{{ common_admin_group }}"]
+    append: true
+    shell: /bin/bash
+    create_home: true
+    state: present
+  loop: "{{ common_admin_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  become: true
+
+- name: Check which admin public keys exist on the controller
+  ansible.builtin.stat:
+    path: "{{ item.pubkey_file | expanduser }}"
+  loop: "{{ common_admin_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: common_admin_keyfiles
+  delegate_to: localhost
+  become: false
+
+- name: Install admin public keys (exclusive - removes keys not listed)
+  ansible.posix.authorized_key:
+    user: "{{ item.item.name }}"
+    key: "{{ lookup('ansible.builtin.file', item.item.pubkey_file | expanduser) }}"
+    exclusive: true
+    state: present
+  loop: "{{ common_admin_keyfiles.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when: item.stat.exists
+  become: true
+
+- name: Create the unprivileged service user
+  ansible.builtin.user:
+    name: "{{ common_service_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+    state: present
+  become: true

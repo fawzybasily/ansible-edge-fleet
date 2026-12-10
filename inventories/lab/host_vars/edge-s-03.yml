@@ -1,0 +1,5 @@
+---
+# edge-s-03 gets a fake `docker` binary in the lab (see docker-compose.yml) that
+# reports one running container. The patching role must SKIP this host.
+# Nothing to override here - the file exists to document the lab scenario.
+lab_note: "simulates a device with a running container workload"

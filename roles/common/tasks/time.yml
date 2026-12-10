@@ -1,0 +1,37 @@
+---
+- name: Set the time zone
+  ansible.builtin.file:
+    src: "/usr/share/zoneinfo/{{ common_timezone }}"
+    dest: /etc/localtime
+    state: link
+    force: true
+  become: true
+
+- name: Write /etc/timezone
+  ansible.builtin.copy:
+    dest: /etc/timezone
+    content: "{{ common_timezone }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+
+- name: Configure systemd-timesyncd
+  when: common_manage_ntp | bool
+  block:
+    - name: Install systemd-timesyncd
+      ansible.builtin.apt:
+        name: systemd-timesyncd
+        state: present
+        lock_timeout: 300
+      become: true
+
+    - name: Write timesyncd drop-in
+      ansible.builtin.template:
+        src: timesyncd.conf.j2
+        dest: /etc/systemd/timesyncd.conf.d/10-acme.conf
+        owner: root
+        group: root
+        mode: "0644"
+      become: true
+      notify: Restart timesyncd

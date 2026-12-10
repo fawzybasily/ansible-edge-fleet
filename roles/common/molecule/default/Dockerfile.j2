@@ -1,0 +1,7 @@
+FROM {{ item.image }}
+ENV container=docker DEBIAN_FRONTEND=noninteractive
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends systemd systemd-sysv dbus \
+      openssh-server sudo python3 python3-apt ca-certificates \
+ && apt-get clean && rm -rf /var/lib/apt/lists/*
+STOPSIGNAL SIGRTMIN+3

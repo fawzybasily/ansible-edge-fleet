@@ -1,0 +1,17 @@
+---
+- name: List installed releases
+  ansible.builtin.find:
+    paths: "{{ app_deploy_base_dir }}/releases"
+    file_type: directory
+  register: app_deploy_releases
+
+- name: Remove all but the newest releases (never the active one)
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: >-
+    {{ (app_deploy_releases.files | sort(attribute='mtime', reverse=true))[app_deploy_keep_releases:]
+       | rejectattr('path', 'equalto', app_deploy_release_dir) | list }}
+  loop_control:
+    label: "{{ item.path | basename }}"
+  become: true

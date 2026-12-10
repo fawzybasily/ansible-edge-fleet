@@ -1,0 +1,44 @@
+---
+- name: Verify the common baseline
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Read the effective sshd configuration
+      ansible.builtin.command: /usr/sbin/sshd -T
+      register: verify_sshd
+      changed_when: false
+
+    - name: Root login is disabled and the hardening drop-in is active
+      ansible.builtin.assert:
+        that:
+          - "'permitrootlogin no' in verify_sshd.stdout"
+          - "'x11forwarding no' in verify_sshd.stdout"
+          - "'maxauthtries 3' in verify_sshd.stdout"
+
+    - name: Lock-out guard kept password auth ON (no automation key in this test)
+      ansible.builtin.assert:
+        that: "'passwordauthentication yes' in verify_sshd.stdout"
+
+    - name: Admin users exist and are in the admin group
+      ansible.builtin.command: "id -nG {{ item }}"
+      loop: [alice, bob]
+      register: verify_groups
+      changed_when: false
+      failed_when: "'acme-admins' not in verify_groups.stdout"
+
+    - name: Sudoers drop-in is valid
+      ansible.builtin.command: /usr/sbin/visudo -cf /etc/sudoers.d/10-acme-admins
+      changed_when: false
+
+    - name: Service user cannot log in
+      ansible.builtin.command: getent passwd svc-edgeapp
+      register: verify_svc
+      changed_when: false
+      failed_when: "'/usr/sbin/nologin' not in verify_svc.stdout"
+
+    - name: Time zone is set
+      ansible.builtin.command: cat /etc/timezone
+      register: verify_tz
+      changed_when: false
+      failed_when: verify_tz.stdout != 'Europe/Berlin'

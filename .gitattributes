@@ -1,0 +1,7 @@
+# Shell scripts are executed inside Linux containers - keep LF on Windows too.
+*.sh   text eol=lf
+*.yml  text eol=lf
+*.py   text eol=lf
+*.j2   text eol=lf
+*.service text eol=lf
+Dockerfile text eol=lf

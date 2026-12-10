@@ -1,0 +1,24 @@
+---
+# ============================================================================
+# patching - OS updates with two guards:
+#   1. Maintenance window: only patch inside [start, end) on the listed days
+#      (device local time; windows may cross midnight, e.g. 23:00-02:00).
+#   2. Running containers: hosts that run container workloads are skipped -
+#      their owners patch them via their own release process.
+# ============================================================================
+
+patching_window_days: [Mon, Tue, Wed, Thu, Fri, Sat, Sun]
+patching_window_start: "01:00"
+patching_window_end: "04:00"
+# Emergency override: -e patching_force=true ignores the window (NOT the
+# container guard - use patching_skip_if_containers_running=false for that).
+patching_force: false
+
+patching_skip_if_containers_running: true
+# Any command that prints one line per running container.
+patching_container_check_cmd: "docker ps --quiet"
+
+patching_upgrade_type: safe     # safe | full  (full == dist-upgrade)
+patching_autoremove: true
+patching_allow_reboot: true
+patching_reboot_timeout: 600

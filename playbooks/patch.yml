@@ -1,0 +1,15 @@
+---
+# ============================================================================
+# patch.yml - OS patching, one site at a time, small batches.
+#
+#   ansible-playbook playbooks/patch.yml                 # honours the window
+#   ansible-playbook playbooks/patch.yml -e patching_force=true
+# ============================================================================
+
+- name: Patch edge devices
+  hosts: edge
+  serial: "{{ patch_serial | default('34%') }}"
+  max_fail_percentage: 0
+  order: sorted
+  roles:
+    - role: patching

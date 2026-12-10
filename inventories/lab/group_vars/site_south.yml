@@ -1,0 +1,6 @@
+---
+# site-south specific settings (lab)
+acme_site: site-south
+acme_site_code: s
+common_timezone: Europe/Berlin
+common_ntp_servers: [ntp1.site-south.acme.example]

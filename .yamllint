@@ -1,0 +1,30 @@
+---
+extends: default
+
+rules:
+  line-length:
+    max: 160
+    level: warning
+  truthy:
+    allowed-values: ["true", "false"]
+    check-keys: false
+  comments:
+    min-spaces-from-content: 1
+  comments-indentation: disable
+  document-start:
+    present: true
+  braces:
+    max-spaces-inside: 1
+  # allow column-aligned inline host dicts in the inventory
+  commas:
+    max-spaces-after: -1
+  octal-values:
+    forbid-implicit-octal: true
+    forbid-explicit-octal: true
+
+ignore: |
+  .venv/
+  .cache/
+  docker-compose.yml
+  # encrypted vault blobs are not YAML documents worth styling
+  inventories/*/group_vars/all/vault.yml

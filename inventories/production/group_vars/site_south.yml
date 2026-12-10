@@ -1,0 +1,7 @@
+---
+acme_site: site-south
+acme_site_code: s
+common_timezone: Europe/Berlin
+common_ntp_servers: [ntp1.site-south.acme.example, ntp2.site-south.acme.example]
+# site-south runs a night shift until 02:00 - its window opens later.
+patching_window_start: "02:30"

@@ -1,0 +1,64 @@
+---
+# ============================================================================
+# rolling_update.yml - roll a new app version through the fleet in batches.
+#
+#   ansible-playbook playbooks/rolling_update.yml -e app_deploy_version=1.1.0
+#
+# Batches: 1 canary -> 2 hosts -> the rest. A batch stops the rollout when
+# more than max_fail_percentage of its hosts fail. A failed host is rolled
+# back to the previous release automatically (block/rescue).
+# Optional: -e '{"rolling_serial": [1, "50%"]}'  -e rolling_max_fail=0
+# ============================================================================
+
+- name: Rolling update of the edge agent
+  hosts: role_sensor_gateway:role_display:role_scanner
+  serial: "{{ rolling_serial | default([1, 2, '100%']) }}"
+  max_fail_percentage: "{{ rolling_max_fail | default(25) }}"
+  order: sorted
+
+  pre_tasks:
+    - name: Require an explicit target version
+      ansible.builtin.assert:
+        that: app_deploy_version is defined and app_deploy_version is match('^\d+\.\d+\.\d+$')
+        fail_msg: "Pass the version: -e app_deploy_version=x.y.z"
+        quiet: true
+      run_once: true
+
+    - name: Remember the release that is active now (for rollback)
+      ansible.builtin.stat:
+        path: "/opt/acme/{{ app_deploy_name }}/current"
+      register: rolling_current
+
+    - name: Store previous version
+      ansible.builtin.set_fact:
+        rolling_previous_dir: "{{ rolling_current.stat.lnk_source | default('') }}"
+
+  tasks:
+    - name: Deploy with automatic rollback
+      block:
+        - name: Deploy the new version
+          ansible.builtin.include_role:
+            name: app_deploy
+
+      rescue:
+        - name: Roll back - re-point `current` at the previous release
+          ansible.builtin.file:
+            src: "{{ rolling_previous_dir }}"
+            dest: "/opt/acme/{{ app_deploy_name }}/current"
+            state: link
+            force: true
+          become: true
+          when: rolling_previous_dir | length > 0
+
+        - name: Roll back - restart on the previous release
+          ansible.builtin.systemd_service:
+            name: "{{ app_deploy_name }}"
+            state: restarted
+          become: true
+          when: rolling_previous_dir | length > 0
+
+        - name: Mark the host as failed so the batch counts it
+          ansible.builtin.fail:
+            msg: >-
+              {{ inventory_hostname }}: update to {{ app_deploy_version }} failed,
+              rolled back to {{ rolling_previous_dir | basename | default('nothing', true) }}

@@ -1,0 +1,31 @@
+---
+- name: Upgrade packages (keeps local config files on conflicts)
+  ansible.builtin.apt:
+    update_cache: true
+    upgrade: "{{ 'dist' if patching_upgrade_type == 'full' else 'safe' }}"
+    autoremove: "{{ patching_autoremove | bool }}"
+    dpkg_options: force-confdef,force-confold
+    lock_timeout: 600
+  become: true
+  register: patching_result
+
+- name: Check whether a reboot is required
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: patching_reboot_flag
+
+- name: Reboot (only if required and allowed)
+  ansible.builtin.reboot:
+    reboot_timeout: "{{ patching_reboot_timeout }}"
+    msg: "Rebooting after patching (Ansible)"
+  become: true
+  when:
+    - patching_reboot_flag.stat.exists
+    - patching_allow_reboot | bool
+
+- name: Summary
+  ansible.builtin.debug:
+    msg: >-
+      {{ inventory_hostname }}: packages {{ 'changed' if patching_result is changed else 'already current' }},
+      reboot {{ 'done' if (patching_reboot_flag.stat.exists and patching_allow_reboot | bool)
+      else ('PENDING' if patching_reboot_flag.stat.exists else 'not needed') }}

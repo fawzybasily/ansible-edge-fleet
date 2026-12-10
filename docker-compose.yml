@@ -1,0 +1,76 @@
+# ============================================================================
+# Laptop lab: 2 sites x 3 device roles as systemd+SSH containers, plus an
+# Ansible controller and an artifact server. No company network needed.
+#
+#   docker compose up -d --build
+#   docker compose exec controller ansible-playbook playbooks/bootstrap_new_device.yml
+#
+# Addressing (invented plan inside 10.50.0.0/16):
+#   site-north  10.50.1.0/24   site-south  10.50.2.0/24
+# ============================================================================
+
+x-edge-node: &edge-node
+  build:
+    context: lab/edge-node
+    args:
+      FACTORY_PASSWORD: CHANGE_ME          # lab placeholder, also in vault.yml
+  image: acme/edge-node:lab
+  # systemd as PID 1 needs these on Docker Desktop / cgroup v2. LAB ONLY.
+  privileged: true
+  cgroup: host
+  tmpfs: [/run, /run/lock, /tmp]
+  volumes:
+    - /sys/fs/cgroup:/sys/fs/cgroup:rw
+  restart: unless-stopped
+
+services:
+
+  edge-n-01: { <<: *edge-node, hostname: edge-n-01, networks: { site-north: { ipv4_address: 10.50.1.11 } } }
+  edge-n-02: { <<: *edge-node, hostname: edge-n-02, networks: { site-north: { ipv4_address: 10.50.1.12 } } }
+  edge-n-03: { <<: *edge-node, hostname: edge-n-03, networks: { site-north: { ipv4_address: 10.50.1.13 } } }
+  edge-s-01: { <<: *edge-node, hostname: edge-s-01, networks: { site-south: { ipv4_address: 10.50.2.11 } } }
+  edge-s-02: { <<: *edge-node, hostname: edge-s-02, networks: { site-south: { ipv4_address: 10.50.2.12 } } }
+  edge-s-03:
+    <<: *edge-node
+    hostname: edge-s-03
+    networks: { site-south: { ipv4_address: 10.50.2.13 } }
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      # simulates a running container workload -> patching must skip this host
+      - ./lab/edge-node/fake-docker.sh:/usr/local/bin/docker:ro
+
+  artifacts:
+    image: python:3.12-alpine
+    command: ["sh", "/build-and-serve.sh"]
+    volumes:
+      - ./lab/artifacts/build-and-serve.sh:/build-and-serve.sh:ro
+      - ./sample-data/artifacts/src:/src:ro
+    networks:
+      site-north: { ipv4_address: 10.50.1.5, aliases: [artifacts.lab.test] }
+      site-south: { ipv4_address: 10.50.2.5, aliases: [artifacts.lab.test] }
+
+  controller:
+    build:
+      context: .
+      dockerfile: lab/controller/Dockerfile
+    image: acme/ansible-controller:lab
+    environment:
+      ANSIBLE_CONFIG: /work/ansible.cfg          # explicit: /work is world-writable on Windows
+      ANSIBLE_INVENTORY: /work/inventories/lab/hosts.yml
+      ANSIBLE_VAULT_PASSWORD_FILE: /root/.vault_pass
+    volumes:
+      - .:/work
+      - controller-ssh:/root/.ssh
+    networks:
+      site-north: { ipv4_address: 10.50.1.2 }
+      site-south: { ipv4_address: 10.50.2.2 }
+    depends_on: [edge-n-01, edge-n-02, edge-n-03, edge-s-01, edge-s-02, edge-s-03, artifacts]
+
+networks:
+  site-north:
+    ipam: { config: [{ subnet: 10.50.1.0/24 }] }
+  site-south:
+    ipam: { config: [{ subnet: 10.50.2.0/24 }] }
+
+volumes:
+  controller-ssh:

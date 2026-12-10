@@ -1,0 +1,31 @@
+---
+- name: Validate input
+  ansible.builtin.assert:
+    that:
+      - app_deploy_version is match('^\d+\.\d+\.\d+$')
+      - app_deploy_repo_url is match('^https?://')
+    fail_msg: "app_deploy_version must be SemVer (x.y.z), got '{{ app_deploy_version }}'"
+    quiet: true
+  tags: [app_deploy]
+
+- name: Set release facts
+  ansible.builtin.set_fact:
+    app_deploy_release_dir: "{{ app_deploy_base_dir }}/releases/{{ app_deploy_version }}"
+    app_deploy_artifact: "{{ app_deploy_name }}-{{ app_deploy_version }}.tar.gz"
+  tags: [app_deploy]
+
+- name: Fetch and unpack the release
+  ansible.builtin.import_tasks: release.yml
+  tags: [app_deploy]
+
+- name: Render config and systemd unit, switch `current`
+  ansible.builtin.import_tasks: activate.yml
+  tags: [app_deploy]
+
+- name: Verify the running version
+  ansible.builtin.import_tasks: verify.yml
+  tags: [app_deploy, verify]
+
+- name: Remove old releases
+  ansible.builtin.import_tasks: cleanup.yml
+  tags: [app_deploy, cleanup]

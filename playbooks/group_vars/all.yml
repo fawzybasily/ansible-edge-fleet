@@ -1,0 +1,18 @@
+---
+# ============================================================================
+# Environment-INDEPENDENT defaults (loaded for every inventory because this
+# directory sits next to the playbooks). Environment-specific values live in
+# inventories/<env>/group_vars and win over these.
+# ============================================================================
+
+# Admin humans. Public keys are read from the controller; a missing key file
+# just means "create the account without a key" (handy in the lab).
+common_admin_users:
+  - name: alice
+    pubkey_file: "~/.ssh/acme/alice.pub"
+  - name: bob
+    pubkey_file: "~/.ssh/acme/bob.pub"
+
+# Application released to every edge device.
+app_deploy_name: edge-agent
+app_deploy_version: "1.0.0"

@@ -1,0 +1,77 @@
+---
+# ============================================================================
+# rotate_ssh_keys.yml - replace the svc-ansible key fleet-wide without ever
+# losing access:
+#   1. controller: generate a NEW key next to the current one
+#   2. devices:    ADD the new key (old one stays)
+#   3. devices:    log in with the NEW key to prove it works
+#   4. devices:    make the new key the ONLY key (exclusive)
+#   5. controller: swap files - new key becomes the default, old kept as *.old
+# max_fail_percentage: 0 -> if any device fails, step 5 never runs and the
+# old key keeps working everywhere.
+#
+#   ansible-playbook playbooks/rotate_ssh_keys.yml
+# ============================================================================
+
+- name: Generate the new key on the controller
+  hosts: localhost
+  gather_facts: false
+  vars:
+    rotate_key: "~/.ssh/acme/svc-ansible_ed25519"
+  tasks:
+    - name: Create the new key pair (once per rotation)
+      ansible.builtin.command:
+        cmd: >-
+          ssh-keygen -q -t ed25519 -N ''
+          -C 'svc-ansible@acme.example {{ now(utc=true, fmt='%Y-%m-%d') }}'
+          -f {{ rotate_key | expanduser }}.new
+        creates: "{{ rotate_key | expanduser }}.new"
+
+- name: Roll the new key out
+  hosts: edge
+  gather_facts: false
+  max_fail_percentage: 0
+  vars:
+    rotate_key: "~/.ssh/acme/svc-ansible_ed25519"
+  tasks:
+    - name: Add the new public key (old key keeps working)
+      ansible.posix.authorized_key:
+        user: svc-ansible
+        key: "{{ lookup('ansible.builtin.file', (rotate_key | expanduser) ~ '.new.pub') }}"
+        state: present
+      become: true
+
+    - name: Log in with the NEW key only
+      ansible.builtin.ping:
+      vars:
+        ansible_ssh_private_key_file: "{{ rotate_key | expanduser }}.new"
+        # Own ssh_args = no ControlMaster reuse, so this is a REAL new login.
+        ansible_ssh_args: "-o ControlMaster=no -o IdentitiesOnly=yes"
+
+    - name: Make the new key the only one
+      ansible.posix.authorized_key:
+        user: svc-ansible
+        key: "{{ lookup('ansible.builtin.file', (rotate_key | expanduser) ~ '.new.pub') }}"
+        exclusive: true
+        state: present
+      become: true
+      vars:
+        ansible_ssh_private_key_file: "{{ rotate_key | expanduser }}.new"
+        # Own ssh_args = no ControlMaster reuse, so this is a REAL new login.
+        ansible_ssh_args: "-o ControlMaster=no -o IdentitiesOnly=yes"
+
+- name: Promote the new key on the controller
+  hosts: localhost
+  gather_facts: false
+  vars:
+    rotate_key: "~/.ssh/acme/svc-ansible_ed25519"
+  tasks:
+    - name: Swap key files (current -> .old, .new -> current)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        k={{ rotate_key | expanduser | quote }}
+        mv -f "$k" "$k.old" && mv -f "$k.pub" "$k.pub.old"
+        mv -f "$k.new" "$k" && mv -f "$k.new.pub" "$k.pub"
+      args:
+        executable: /bin/bash
+        removes: "{{ rotate_key | expanduser }}.new"

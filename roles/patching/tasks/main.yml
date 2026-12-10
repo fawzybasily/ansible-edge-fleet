@@ -1,0 +1,12 @@
+---
+- name: Check the maintenance window
+  ansible.builtin.import_tasks: window.yml
+  tags: [patching]
+
+- name: Check for running containers
+  ansible.builtin.import_tasks: containers.yml
+  tags: [patching]
+
+- name: Upgrade packages and reboot if required
+  ansible.builtin.import_tasks: upgrade.yml
+  tags: [patching]

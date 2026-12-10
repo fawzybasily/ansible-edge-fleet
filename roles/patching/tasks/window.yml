@@ -1,0 +1,38 @@
+---
+# Fresh clock reading - cached facts (fact_caching) would be up to an hour old.
+- name: Read the device clock
+  ansible.builtin.setup:
+    filter: [ansible_date_time]
+
+- name: Convert clock and window to minutes since midnight
+  ansible.builtin.set_fact:
+    patching_now_min: "{{ (ansible_facts.date_time.hour | int) * 60 + (ansible_facts.date_time.minute | int) }}"
+    patching_start_min: "{{ (patching_window_start.split(':')[0] | int) * 60 + (patching_window_start.split(':')[1] | int) }}"
+    patching_end_min: "{{ (patching_window_end.split(':')[0] | int) * 60 + (patching_window_end.split(':')[1] | int) }}"
+    patching_day_ok: "{{ ansible_facts.date_time.weekday[:3] in patching_window_days }}"
+
+- name: Decide whether we are inside the window (handles windows across midnight)
+  ansible.builtin.set_fact:
+    patching_in_window: >-
+      {{ (patching_day_ok | bool) and (
+           (patching_start_min | int <= patching_end_min | int
+            and patching_start_min | int <= patching_now_min | int < patching_end_min | int)
+           or
+           (patching_start_min | int > patching_end_min | int
+            and (patching_now_min | int >= patching_start_min | int or patching_now_min | int < patching_end_min | int))
+         ) }}
+
+- name: Skip host - outside the maintenance window
+  when:
+    - not (patching_force | bool)
+    - not (patching_in_window | bool)
+  block:
+    - name: Explain why this host is skipped
+      ansible.builtin.debug:
+        msg: >-
+          SKIP {{ inventory_hostname }}: now {{ ansible_facts.date_time.weekday[:3] }}
+          {{ ansible_facts.date_time.hour }}:{{ ansible_facts.date_time.minute }},
+          window {{ patching_window_days | join(',') }} {{ patching_window_start }}-{{ patching_window_end }}
+
+    - name: End play for this host
+      ansible.builtin.meta: end_host

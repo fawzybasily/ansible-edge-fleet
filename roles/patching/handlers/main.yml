@@ -1,0 +1,4 @@
+---
+# patching has no handlers; reboots are explicit tasks so they happen inside
+# the batch that `serial` controls, not at the end of the play.
+[]
